@@ -1,0 +1,42 @@
+name: Compilar IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - name: Versiones
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Pruebas de la lógica
+        run: swift test --package-path Core
+      - name: Generar proyecto
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Compilar sin firma
+        run: |
+          set -o pipefail
+          xcodebuild -project CalendarioGO.xcodeproj -scheme CalendarioGO \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Crear IPA
+        run: |
+          app=build/Build/Products/Release-iphoneos/CalendarioGO.app
+          test -d "$app/PlugIns/CalendarioGOWidgets.appex"
+          mkdir -p Payload && cp -R "$app" Payload/
+          zip -qry CalendarioGO.ipa Payload
+      - uses: actions/upload-artifact@v6
+        with:
+          name: CalendarioGO
+          path: CalendarioGO.ipa
+          retention-days: 14
+          if-no-files-found: error

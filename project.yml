@@ -1,0 +1,65 @@
+name: CalendarioGO
+options:
+  bundleIdPrefix: es.calendariogo
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_LANGUAGE: es
+packages:
+  CalendarioCore:
+    path: Core
+targets:
+  CalendarioGO:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - package: CalendarioCore
+      - target: CalendarioGOWidgets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: es.calendariogo.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Calendario GO
+        CFBundleDevelopmentRegion: es
+        CFBundleLocalizations: [es]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        CFBundleURLTypes:
+          - CFBundleURLName: es.calendariogo.app
+            CFBundleURLSchemes: [calendariogo]
+  CalendarioGOWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    dependencies:
+      - package: CalendarioCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: es.calendariogo.app.widgets
+    info:
+      path: Generated/Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: Calendario GO
+        CFBundleDevelopmentRegion: es
+        CFBundleLocalizations: [es]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+schemes:
+  CalendarioGO:
+    build:
+      targets:
+        CalendarioGO: all
