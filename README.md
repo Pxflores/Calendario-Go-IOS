@@ -13,7 +13,7 @@ Widgets de Pokémon GO en español para iPhone, con [Scriptable](https://apps.ap
 | `incursiones` | Jefes legendario, mega y oscuro vigentes | Pequeño, mediano |
 | `bloqueo` | Próximo evento | Pantalla de bloqueo: rectangular, circular y en línea |
 
-Al abrir el script en Scriptable, o al tocar un widget, aparece un calendario mensual con puntos de color por tipo. Al tocar un día se ven sus eventos e incursiones; al tocar un evento se abre su página de Leek Duck.
+Al abrir el script en Scriptable, o al tocar un widget, aparece un calendario mensual con puntos de color por tipo. Al tocar un día se ven sus eventos e incursiones, con los PC del 100 % de los jefes actuales (nivel 20 y, con clima a favor, 25); al tocar un evento se abre su página de Leek Duck.
 
 ## Instalar
 

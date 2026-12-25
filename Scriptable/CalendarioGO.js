@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 const Core = (() => {
   const SOURCE = "https://raw.githubusercontent.com/bigfoott/ScrapedDuck/data/events.json"
+  const RAIDS_SOURCE = "https://raw.githubusercontent.com/bigfoott/ScrapedDuck/data/raids.json"
   const MINUTE = 60 * 1000
   const HOUR = 60 * MINUTE
   const MAX_LENGTH = 5000000
@@ -151,6 +152,56 @@ const Core = (() => {
     }
     if (!events.size) throw new Error("La fuente no contiene eventos válidos")
     return [...events.values()].sort(byStart)
+  }
+
+  // --- PC de los jefes de incursión ---
+
+  const WEATHER = {
+    "sunny": "soleado", "rainy": "lluvia", "partly cloudy": "parcialmente nublado",
+    "cloudy": "nublado", "windy": "viento", "snow": "nieve", "fog": "niebla",
+  }
+
+  /** Número de Pokédex a partir de «pokemon_icon_249_00.png» o «pm249.icon.png». */
+  function dexNumber(url) {
+    const match = /\/(?:pokemon_icon_|pm)0*(\d+)[_.][^/]*$/.exec(url || "")
+    return match ? Number(match[1]) : null
+  }
+
+  /** Forma entre paréntesis: «Tornadus (Therian)» → «therian». */
+  const formName = (name) => (/\(([^)]*)\)/.exec(name) || ["", ""])[1].toLowerCase().replace(/\s*form[ea]?$/, "")
+
+  /**
+   * Jefes actuales con el PC del 100 %: el máximo a nivel 20 y, con clima a favor, a nivel 25.
+   * Lanza un error si no hay ninguno válido.
+   */
+  function parseRaids(text) {
+    const bosses = objects(JSON.parse(text)).flatMap((row) => {
+      const name = string(row.name)
+      const tier = string(row.tier)
+      const dex = dexNumber(imageURL(row.image))
+      const power = isObject(row.combatPower) ? row.combatPower : {}
+      const [normal, boosted] = [power.normal, power.boosted].map((range) =>
+        (isObject(range) && Number.isInteger(range.max) ? range.max : 0))
+      if (!name || !dex || normal <= 0 || boosted <= normal) return []
+      const label = /^shadow /i.test(name) ? "Oscuro"
+        : /mega/i.test(tier) ? "Mega" : /^5-star/i.test(tier) ? "Legendario" : "Incursiones"
+      const weather = objects(row.boostedWeather).map((item) => WEATHER[item.name]).filter(Boolean)
+      return [{ name, dex, label, normal, boosted, weather }]
+    })
+    if (!bosses.length) throw new Error("La fuente no contiene jefes válidos")
+    return bosses
+  }
+
+  /** PC de cada jefe de una incursión. Omite los que no se identifican con seguridad. */
+  function perfectCP(event, bosses) {
+    return event.pokemon.flatMap((mon) => {
+      const dex = dexNumber(mon.image)
+      const form = formName(mon.name)
+      const found = bosses.filter((boss) => boss.dex === dex && boss.label === raidLabel(event) &&
+        (form ? boss.name.toLowerCase().includes(form) : !formName(boss.name)))
+      if (!dex || !found.length || found.some((boss) => boss.normal !== found[0].normal)) return []
+      return [{ name: mon.name, normal: found[0].normal, boosted: found[0].boosted, weather: found[0].weather }]
+    })
   }
 
   // --- Consultas ---
@@ -294,12 +345,12 @@ const Core = (() => {
 
   const isTransient = (status) => status === 429 || status >= 500
 
-  async function download(io) {
+  async function download(io, url) {
     const delays = [800, 2000]
     for (let attempt = 0; ; attempt++) {
       let failure
       try {
-        const { status, text } = await io.request(SOURCE)
+        const { status, text } = await io.request(url)
         if (status === 200) {
           if (text.length > MAX_LENGTH) throw Object.assign(new Error("Respuesta demasiado grande"), { final: true })
           return text
@@ -313,12 +364,12 @@ const Core = (() => {
     }
   }
 
-  function readSaved(io) {
+  function readSaved(io, parse) {
     try {
       const { saved, body } = JSON.parse(io.read())
       const updated = new Date(saved)
       if (isNaN(updated)) return null
-      return { events: parseFeed(body), updated, stale: false }
+      return { value: parse(body), updated, stale: false }
     } catch (error) {
       return null // Sin copia o copia dañada: se descarga de nuevo.
     }
@@ -329,30 +380,42 @@ const Core = (() => {
    * `io` aporta request(url), sleep(ms), read(), write(text) y now().
    * Se guarda el texto original para reinterpretar las horas locales si cambia la zona.
    */
-  async function load(io, maxAge) {
-    const saved = readSaved(io)
+  async function loadSource(io, maxAge, url, parse) {
+    const saved = readSaved(io, parse)
     const age = saved ? io.now() - saved.updated : Infinity
     if (age >= 0 && age < maxAge) return saved
     try {
-      const body = await download(io)
-      const events = parseFeed(body) // Una respuesta inválida no sustituye a lo guardado.
+      const body = await download(io, url)
+      const value = parse(body) // Una respuesta inválida no sustituye a lo guardado.
       const updated = io.now()
       try {
         io.write(JSON.stringify({ saved: updated.getTime(), body }))
       } catch (error) {
         console.warn(`No se pudieron guardar los datos: ${error}`)
       }
-      return { events, updated, stale: false }
+      return { value, updated, stale: false }
     } catch (error) {
       console.warn(`Descarga fallida: ${error}`)
       return saved ? { ...saved, stale: true } : null
     }
   }
 
+  async function load(io, maxAge) {
+    const result = await loadSource(io, maxAge, SOURCE, parseFeed)
+    return result && { events: result.value, updated: result.updated, stale: result.stale }
+  }
+
+  /** Lista vacía si no hay datos: el calendario funciona igual sin los PC. */
+  async function loadRaids(io, maxAge) {
+    const result = await loadSource(io, maxAge, RAIDS_SOURCE, parseRaids)
+    return result ? result.value : []
+  }
+
   return {
     SOURCE, MINUTE, parseDate, safeURL, imageURL, linkURL, cityName, parseFeed, kind, current,
     upcoming, raids, raidLabel, bossNames, shortBossNames, nextRefresh, typeLabel, timeText, shortDay, dayText,
     momentText, monthText, rangeText, sameDay, onDay, raidsOnDay, byRaid, isMain, monthGrid, months, widgetName, load,
+    RAIDS_SOURCE, parseRaids, perfectCP, loadRaids,
   }
 })()
 
@@ -371,9 +434,9 @@ function capitalize(text) {
 }
 
 /** Acceso a red y archivos que usa Core.load. */
-function scriptableIO(timeout) {
+function scriptableIO(timeout, file = "calendario-go.json") {
   const files = FileManager.local()
-  const path = files.joinPath(files.documentsDirectory(), "calendario-go.json")
+  const path = files.joinPath(files.documentsDirectory(), file)
   return {
     now: () => new Date(),
     sleep: (ms) => new Promise((resolve) => Timer.schedule(ms, false, resolve)),
@@ -654,6 +717,7 @@ const CALENDAR_CSS = `
   .card img { width: 44px; height: 44px; object-fit: contain; flex: none; }
   .card strong { display: block; font-size: 15px; font-weight: 600; }
   .card small { display: block; font-size: 13px; color: ${COLORS.muted}; margin-top: 2px; }
+  .card .cp { color: #fff; }
   .empty, footer { color: ${COLORS.muted}; font-size: 13px; padding: 8px 0; }
   footer { text-align: center; margin-top: 16px; }`
 
@@ -686,7 +750,16 @@ const CALENDAR_JS = `
   showMonth(0)
   selectDay(document.querySelector(".today"))`
 
-function cardHTML(event, id, title, label) {
+/** «100 %: 2115 PC · 2645 con lluvia o viento»; con varios jefes, una línea por cada uno. */
+function perfectHTML(event, bosses) {
+  return Core.perfectCP(event, bosses).map(({ name, normal, boosted, weather }) => {
+    const boss = event.pokemon.length > 1 ? `${name}, ` : ""
+    const text = `${boss}100 %: ${normal} PC · ${boosted} con ${weather.join(" o ") || "clima a favor"}`
+    return `<small class="cp">${escapeHTML(text)}</small>`
+  }).join("")
+}
+
+function cardHTML(event, id, title, label, extra) {
   const icon = iconURL(event)
   const tag = event.link ? "a" : "div"
   const color = COLORS[Core.kind(event)]
@@ -694,11 +767,11 @@ function cardHTML(event, id, title, label) {
     `${event.link ? ` href="${escapeHTML(event.link)}"` : ""}>` +
     (icon ? `<img src="${escapeHTML(icon)}" alt="" loading="lazy">` : "") +
     `<div><strong>${escapeHTML(title)}</strong><small style="color:${color}">${escapeHTML(label)}</small>` +
-    `<small>${escapeHTML(capitalize(Core.rangeText(event)))}</small></div></${tag}>`
+    `<small>${escapeHTML(capitalize(Core.rangeText(event)))}</small>${extra}</div></${tag}>`
 }
 
 /** Página con el calendario mensual; `data` puede ser null si no hay datos. */
-function calendarHTML(data, now) {
+function calendarHTML(data, bosses, now) {
   const events = data ? data.events : []
   const ids = (list) => list.map((event) => events.indexOf(event)).join(",")
   const dayHTML = (day, month) => {
@@ -718,7 +791,7 @@ function calendarHTML(data, now) {
     ["L", "M", "X", "J", "V", "S", "D"].map((name) => `<span>${name}</span>`).join("") +
     `${Core.monthGrid(month).map((day) => dayHTML(day, month)).join("")}</div>`).join("")
   const cards = (list, title, label) =>
-    list.map((event) => cardHTML(event, events.indexOf(event), title(event), label(event))).join("")
+    list.map((event) => cardHTML(event, events.indexOf(event), title(event), label(event), perfectHTML(event, bosses))).join("")
   const main = events.filter(Core.isMain)
   const raids = events.filter((event) => event.type === "raid-battles").sort(Core.byRaid)
   let notice = ""
@@ -741,9 +814,12 @@ ${monthsHTML}
 }
 
 async function presentCalendar() {
-  const data = await Core.load(scriptableIO(12), 0)
+  const [data, bosses] = await Promise.all([
+    Core.load(scriptableIO(12), 0),
+    Core.loadRaids(scriptableIO(12, "calendario-go-raids.json"), 0),
+  ])
   const view = new WebView()
-  await view.loadHTML(calendarHTML(data, new Date()))
+  await view.loadHTML(calendarHTML(data, bosses, new Date()))
   // Los enlaces de los eventos se abren en Safari; el calendario no navega.
   view.shouldAllowRequest = (request) => {
     if (!Core.linkURL(request.url) || Core.imageURL(request.url)) return true

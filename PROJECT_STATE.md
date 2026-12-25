@@ -12,6 +12,9 @@ Actualizado el 25 de diciembre de 2026.
 - Mismos tipos de evento que Mi Calendario; se omiten liga, investigaciones y presenciales sin hora fiable.
 - Solo app nativa: sin App Groups, porque con cuenta gratuita no están garantizados al firmar desde Windows.
 
+- PC del 100 % de los jefes: salen de `raids.json`, también de ScrapedDuck, que solo publica los jefes actuales; los futuros aparecen sin PC hasta entonces. El 25-12-2026 los 16 coincidían con el cálculo a partir de las estadísticas base. Si un jefe no se identifica con seguridad (Pokédex, tipo y forma), no se muestra.
+- Descartado un mod de Pokémon GO (tiros automáticos, IV en pantalla): incumple las normas del juego.
+
 ### Diferencias del script con `Core` en Swift
 
 - El widget de incursiones no incluye el Pase GO.
@@ -21,7 +24,7 @@ Actualizado el 25 de diciembre de 2026.
 
 ## Hecho
 
-- `Scriptable/CalendarioGO.js`, con los cuatro widgets y el calendario. 33 pruebas con Node superadas, incluida la ejecución completa con la API de Scriptable simulada, y una pasada con los datos reales del 25-12-2026. El calendario se revisó en Edge a 393 px de ancho.
+- `Scriptable/CalendarioGO.js`, con los cuatro widgets y el calendario. 36 pruebas con Node superadas, incluida la ejecución completa con la API de Scriptable simulada, y una pasada con los datos reales del 25-12-2026. El calendario se revisó en Edge a 393 px de ancho.
 - Tamaños de la pantalla de bloqueo confirmados en la documentación: `accessoryRectangular`, `accessoryInline` y `accessoryCircular`. `docs.scriptable.app` daba 404 ese día; se consultó la [copia del 16-11-2026](https://web.archive.org/web/20261116131714/https://docs.scriptable.app/config/) y los tipos de `@types/scriptable-ios`.
 
 - En el iPhone, el usuario ha confirmado que el calendario se ve bien. Los widgets solo se han revisado con un dibujo aproximado en Edge.

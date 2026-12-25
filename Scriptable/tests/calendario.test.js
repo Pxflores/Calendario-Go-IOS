@@ -448,3 +448,68 @@ test("meses: al menos el actual y como máximo doce", () => {
   assert.equal(Core.months(parse(row("a", "event", "2026-12-30", "2027-01-01")), at("2026-12-25")).length, 1)
   assert.equal(Core.months(parse(row("a", "event", "2029-01-01", "2029-01-02")), at("2026-12-25")).length, 12)
 })
+
+// --- PC del 100 % ---
+
+const raidBoss = (name, tier, icon, normal, boosted, weather = ["rainy", "windy"]) => ({
+  name, tier, image: `https://cdn.leekduck.com/assets/img/pokemon_icons/${icon}`,
+  combatPower: { normal: { min: 1, max: normal }, boosted: { min: 1, max: boosted } },
+  boostedWeather: weather.map((item) => ({ name: item })),
+})
+const raidEvent = (name, ...pokemon) => parse(row("r", "raid-battles", ...raidTimes, {
+  name, extraData: { raidbattles: { bosses: pokemon.map(([mon, icon]) =>
+    ({ name: mon, image: `https://cdn.leekduck.com/assets/img/pokemon_icons/${icon}` })) } },
+}))[0]
+const lugia = ["Lugia", "pokemon_icon_249_00.png"]
+
+test("PC del 100 %: empareja por Pokédex, tipo de incursión y forma", () => {
+  const bosses = Core.parseRaids(JSON.stringify([
+    raidBoss("Lugia", "5-Star Raids", "pm249.icon.png", 2115, 2645),
+    raidBoss("Shadow Lugia", "5-Star Raids", "pm249.icon.png", 2116, 2646),
+    raidBoss("Mega Glalie", "Mega Raids", "pm362.fMEGA.icon.png", 1203, 1504),
+    raidBoss("Glalie", "3-Star Raids", "pm362.icon.png", 1204, 1505),
+    raidBoss("Tornadus (Therian Forme)", "5-Star Raids", "pm641.fTHERIAN.icon.png", 1837, 2296),
+    raidBoss("Thundurus", "5-Star Raids", "pm642.icon.png", 1911, 2389),
+  ]))
+  const cp = (name, ...pokemon) =>
+    Core.perfectCP(raidEvent(name, ...pokemon), bosses).map((item) => [item.normal, item.boosted])
+  assert.deepEqual(cp("Lugia in 5-star Raid Battles", lugia), [[2115, 2645]])
+  assert.deepEqual(cp("Shadow Lugia in Shadow Raids", lugia), [[2116, 2646]])
+  assert.deepEqual(cp("Lugia in Mega Raids", lugia), [])
+  assert.deepEqual(cp("Mega Glalie in Mega Raids", ["Mega Glalie", "pm362.fMEGA.icon.png"]), [[1203, 1504]])
+  // Therian coincide; Incarnate no se confunde con Therian ni al revés.
+  assert.deepEqual(cp("X in 5-star Raid Battles", ["Tornadus (Therian)", "pokemon_icon_641_12.png"],
+    ["Thundurus (Therian)", "pokemon_icon_642_12.png"]), [[1837, 2296]])
+  assert.deepEqual(cp("X in 5-star Raid Battles", ["Tornadus", "pokemon_icon_641_11.png"]), [])
+  assert.deepEqual(cp("X in 5-star Raid Battles", ["Reshiram", "pokemon_icon_643_00.png"]), [])
+})
+
+test("PC del 100 %: en caso de duda o datos inválidos no muestra nada", () => {
+  const good = raidBoss("Lugia", "5-Star Raids", "pm249.icon.png", 2115, 2645, ["windy", "otro"])
+  const event = raidEvent("Lugia in 5-star Raid Battles", lugia)
+  const twice = [good, raidBoss("Lugia", "5-Star Raids", "pm249.icon.png", 2000, 2500)]
+  assert.deepEqual(Core.perfectCP(event, Core.parseRaids(JSON.stringify(twice))), [])
+  const bosses = Core.parseRaids(JSON.stringify([null, {}, { ...good, combatPower: null },
+    { ...good, combatPower: { normal: { max: "9" }, boosted: { max: 10 } } },
+    { ...good, image: "https://example.com/pm249.icon.png" }, good]))
+  assert.equal(bosses.length, 1)
+  assert.deepEqual(bosses[0].weather, ["viento"])
+  for (const bad of ["[]", "{}", "<html>"]) assert.throws(() => Core.parseRaids(bad))
+})
+
+test("el calendario muestra los PC y los conserva sin red", async () => {
+  const text = JSON.stringify([row("Lugia in 5-star Raid Battles", "raid-battles", ...raidTimes, {
+    extraData: { raidbattles: { bosses: [{ name: "Lugia",
+      image: "https://cdn.leekduck.com/assets/img/pokemon_icons/pokemon_icon_249_00.png" }] } } })])
+  const raidsText = JSON.stringify([raidBoss("Lugia", "5-Star Raids", "pm249.icon.png", 2115, 2645)])
+  const files = new Map()
+  const line = "100 %: 2115 PC · 2645 con lluvia o viento"
+  const reply = async (url) => ({ status: 200, text: url === Core.RAIDS_SOURCE ? raidsText : text })
+  assert.ok((await show({ reply, files })).html.includes(line))
+  assert.ok((await show({ reply: offline, files })).html.includes(line))
+  // Si solo fallan los PC, el calendario sale igual y sin aviso.
+  const partial = await show({ reply: async (url) =>
+    (url === Core.RAIDS_SOURCE ? { status: 404, text: "" } : { status: 200, text }) })
+  assert.ok(partial.html.includes("<strong>Lugia</strong>"))
+  assert.ok(!partial.html.includes("100 %") && !partial.html.includes("Sin conexión"))
+})
