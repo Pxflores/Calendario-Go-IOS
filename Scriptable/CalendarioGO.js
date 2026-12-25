@@ -229,6 +229,13 @@ const Core = (() => {
   const bossNames = (event) =>
     event.pokemon.map((mon) => mon.name).filter(Boolean).join(", ") || event.name
 
+  /** Para los widgets: con varios jefes omite la forma, «Tornadus (Therian)» → «Tornadus». */
+  function shortBossNames(event) {
+    const names = event.pokemon.map((mon) => mon.name).filter(Boolean)
+    if (names.length < 2) return bossNames(event)
+    return names.map((name) => name.replace(/\s*\([^)]*\)/g, "") || name).join(", ")
+  }
+
   /** Momento a partir del cual conviene redibujar: un inicio, un fin, la medianoche o el plazo. */
   function nextRefresh(events, now, fresh) {
     const limit = now.getTime() + (fresh ? 4 * HOUR : 30 * MINUTE)
@@ -344,7 +351,7 @@ const Core = (() => {
 
   return {
     SOURCE, MINUTE, parseDate, safeURL, imageURL, linkURL, cityName, parseFeed, kind, current,
-    upcoming, raids, raidLabel, bossNames, nextRefresh, typeLabel, timeText, shortDay, dayText,
+    upcoming, raids, raidLabel, bossNames, shortBossNames, nextRefresh, typeLabel, timeText, shortDay, dayText,
     momentText, monthText, rangeText, sameDay, onDay, raidsOnDay, byRaid, isMain, monthGrid, months, widgetName, load,
   }
 })()
@@ -354,7 +361,7 @@ const Core = (() => {
 // ---------------------------------------------------------------------------
 
 const COLORS = {
-  background: "#11131b", gold: "#e6ba63", muted: "#a9acb8",
+  background: "#11131b", gold: "#e6ba63", muted: "#a9acb8", overImage: "#e8e9ef",
   hour: "#e6ba63", daily: "#ff8c73", weekly: "#73b8ff", big: "#bd99ff",
   onsite: "#5ed4b3", rotation: "#ff809e", season: "#a9acb8",
 }
@@ -472,7 +479,7 @@ async function drawCurrent(widget, data, now) {
   widget.addSpacer()
   addText(widget, event.name, Font.semiboldSystemFont(15), "#ffffff", 3)
   widget.addSpacer(3)
-  addText(widget, active ? "Termina en" : "Empieza en", Font.systemFont(11), COLORS.muted)
+  addText(widget, active ? "Termina en" : "Empieza en", Font.systemFont(11), COLORS.overImage)
   // La cuenta avanza sola; la hora fija sigue siendo correcta si iOS tarda en refrescar.
   const countdown = widget.addDate(limit)
   countdown.applyRelativeStyle()
@@ -480,11 +487,11 @@ async function drawCurrent(widget, data, now) {
   countdown.textColor = new Color("#ffffff")
   countdown.lineLimit = 1
   countdown.minimumScaleFactor = 0.6
-  addText(widget, capitalize(Core.momentText(limit, now)), Font.systemFont(11), COLORS.muted)
+  addText(widget, capitalize(Core.momentText(limit, now)), Font.systemFont(11), COLORS.overImage)
 }
 
 async function drawUpcoming(widget, data, now, family) {
-  const events = Core.upcoming(data.events, now).slice(0, family === "large" ? 5 : 2)
+  const events = Core.upcoming(data.events, now).slice(0, family === "large" ? 6 : 2)
   if (!events.length) return addMessage(widget, "No hay próximos eventos.")
   const small = family === "small"
   const icons = small ? [] : await Promise.all(events.map((event) => loadImage(iconURL(event), 140)))
@@ -521,7 +528,7 @@ async function drawRaids(widget, data, now, family) {
       addIcon(row, icons[index], 28)
       const texts = row.addStack()
       texts.layoutVertically()
-      addText(texts, Core.bossNames(event), Font.semiboldSystemFont(12), "#ffffff")
+      addText(texts, Core.shortBossNames(event), Font.semiboldSystemFont(12), "#ffffff")
       addText(texts, `${Core.raidLabel(event)} · ${Core.shortDay(event.end)}`,
         Font.systemFont(10), COLORS.muted)
       row.addSpacer()
@@ -549,7 +556,7 @@ async function drawRaids(widget, data, now, family) {
     column.addSpacer(3)
     centered((line) => addText(line, Core.raidLabel(event), Font.systemFont(10), COLORS.gold))
     centered((line) => addText(
-      line, Core.bossNames(event), Font.semiboldSystemFont(11), "#ffffff", 2).centerAlignText())
+      line, Core.shortBossNames(event), Font.semiboldSystemFont(11), "#ffffff", 2).centerAlignText())
     centered((line) => addText(
       line, `hasta ${Core.shortDay(event.end)}`, Font.systemFont(10), COLORS.muted))
   })

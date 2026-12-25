@@ -178,6 +178,16 @@ test("incursiones: legendario, mega y oscuro, sin pases ni siguientes", () => {
     ["Lugia, Ho-Oh", "Mega Glalie", "Shadow Dialga in Shadow Raids"])
 })
 
+test("varios jefes: nombres cortos en los widgets; uno solo conserva su forma", () => {
+  const times = ["2026-12-30T06:00:00", "2027-01-05T22:00:00"]
+  const [several, single] = parse(
+    row("a", "raid-battles", ...times, { extraData: bosses("Tornadus (Therian)", "Landorus (Therian)") }),
+    row("b", "raid-battles", ...times, { extraData: bosses("Giratina (Origin)") }))
+  assert.equal(Core.shortBossNames(several), "Tornadus, Landorus")
+  assert.equal(Core.bossNames(several), "Tornadus (Therian), Landorus (Therian)")
+  assert.equal(Core.shortBossNames(single), "Giratina (Origin)")
+})
+
 test("próximo refresco: el primer cambio, la medianoche o el plazo", () => {
   const events = parse(row("hora", "raid-hour", "2026-12-25T18:00:00", "2026-12-25T19:00:00"))
   const next = (now, fresh) => Core.nextRefresh(events, at(now), fresh).getTime()
@@ -304,7 +314,7 @@ test("widget actual", async () => {
 })
 
 test("widget proximos", async () => {
-  const count = { small: 2, medium: 2, large: 5 }
+  const count = { small: 2, medium: 2, large: 6 }
   for (const family of Object.keys(count)) {
     const { widget } = await show({ parameter: "Próximos", family })
     const shown = texts(widget)

@@ -21,12 +21,12 @@ Actualizado el 25 de diciembre de 2026.
 
 ## Hecho
 
-- `Scriptable/CalendarioGO.js`, con los cuatro widgets y el calendario. 32 pruebas con Node superadas, incluida la ejecución completa con la API de Scriptable simulada, y una pasada con los datos reales del 25-12-2026. El calendario se revisó en Edge a 393 px de ancho.
+- `Scriptable/CalendarioGO.js`, con los cuatro widgets y el calendario. 33 pruebas con Node superadas, incluida la ejecución completa con la API de Scriptable simulada, y una pasada con los datos reales del 25-12-2026. El calendario se revisó en Edge a 393 px de ancho.
 - Tamaños de la pantalla de bloqueo confirmados en la documentación: `accessoryRectangular`, `accessoryInline` y `accessoryCircular`. `docs.scriptable.app` daba 404 ese día; se consultó la [copia del 16-11-2026](https://web.archive.org/web/20261116131714/https://docs.scriptable.app/config/) y los tipos de `@types/scriptable-ios`.
 
-**Nada se ha ejecutado todavía en un iPhone.**
+- En el iPhone, el usuario ha confirmado que el calendario se ve bien. Los widgets solo se han revisado con un dibujo aproximado en Edge.
 
 ## Siguiente
 
-1. Pasar el script al iPhone y revisar aspecto, textos cortados, imágenes y refrescos.
+1. Revisar los widgets en el iPhone: aspecto, textos cortados, imágenes y refrescos.
 2. Ideas: favoritos, ocultar tipos, avisos, nombres en español.
