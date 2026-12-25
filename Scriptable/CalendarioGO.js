@@ -617,10 +617,12 @@ async function createWidget(parameter, family) {
 const escapeHTML = (text) =>
   text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
+// El margen superior deja libre la barra de estado (59 px en el iPhone 16), aunque la vista
+// web no informe de su altura.
 const CALENDAR_CSS = `
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   body { background: ${COLORS.background}; color: #fff; font: 16px -apple-system, system-ui, sans-serif;
-    padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; }
+    padding: max(68px, calc(env(safe-area-inset-top) + 8px)) 12px calc(24px + env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; }
   [hidden] { display: none !important; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
   .notice { color: ${COLORS.gold}; font-size: 13px; text-align: center; padding: 4px 0 8px; }

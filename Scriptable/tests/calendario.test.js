@@ -394,6 +394,8 @@ test("calendario dentro de Scriptable", async () => {
   assert.deepEqual(dayButton(html, 1, "3 de enero").events, ["Evento 3"])
   assert.match(html, /<small>Sáb 26 dic, 11:00 – 17:00<\/small>/)
   assert.match(html, /<small>Mar 22 dic, 10:00 – lun 28 dic, 20:00<\/small>/)
+  // El mes y las flechas no pueden quedar bajo la barra de estado.
+  assert.match(html, /padding: max\(68px, calc\(env\(safe-area-inset-top\) \+ 8px\)\)/)
   // Los enlaces van a Safari; las imágenes y la propia página se cargan.
   assert.equal(view.shouldAllowRequest({ url: "https://leekduck.com/events/x/" }), false)
   assert.deepEqual(opened, ["https://leekduck.com/events/x/"])
